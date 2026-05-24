@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LARAMIEFA – FAT Action Item Tracker</title>
+<style>
+:root {
+  --bg:        #f0f4f8;
+  --surface:   #ffffff;
+  --card:      #f8fafc;
+  --border:    #dde3ec;
+  --border2:   #c8d2e0;
+  --primary:   #1d5fcc;
+  --primary-h: #1a52b3;
+  --text:      #1a2332;
+  --muted:     #5a6a82;
+  --faint:     #9aabb8;
+  --D:         #c0392b;
+  --E:         #1a7a4a;
+  --N:         #7c3aaa;
+  --U:         #4a6070;
+  --open:      #c0392b;
+  --inprog:    #c07a00;
+  --done:      #1a7a4a;
+  --font:      'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --mono:      'Cascadia Code', 'Consolas', 'Courier New', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 13px; }
+
+/* ── HEADER ── */
+#header {
+  position: sticky; top: 0; z-index: 100;
+  background: #1d3a6e;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 18px;
+  display: flex; align-items: center; gap: 16px;
+}
+#header h1 { font-size: 15px; font-weight: 600; letter-spacing: .5px; color: #fff; white-space: nowrap; }
+#header .sub { font-size: 11px; color: var(--muted); }
+#header .spacer { flex: 1; }
+.hbtn {
+  padding: 5px 12px; border-radius: 5px; font-size: 12px; font-weight: 500;
+  cursor: pointer; border: 1px solid var(--border2); background: var(--card); color: var(--text);
+  transition: background .15s;
+}
+.hbtn:hover { background: var(--border2); }
+.hbtn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.hbtn.primary:hover { background: var(--primary-h); }
+
+/* ── STATS ── */
+#stats {
+  display: flex; gap: 10px; padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.stat-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 16px; min-width: 100px;
+}
+.stat-card .val { font-size: 24px; font-weight: 700; line-height: 1; font-family: var(--mono); }
+.stat-card .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-top: 3px; }
+.stat-card.c-open .val  { color: var(--open); }
+.stat-card.c-prog .val  { color: var(--inprog); }
+.stat-card.c-done .val  { color: var(--done); }
+.stat-card.c-D .val { color: var(--D); }
+.stat-card.c-E .val { color: var(--E); }
+.stat-card.c-N .val { color: var(--N); }
+
+/* ── FILTERS ── */
+#filters {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 18px; border-bottom: 1px solid var(--border);
+  background: var(--surface); position: sticky; top: 53px; z-index: 99;
+}
+#search {
+  flex: 1; min-width: 180px; max-width: 260px;
+  padding: 6px 10px; border-radius: 5px;
+  border: 1px solid var(--border2); background: var(--card);
+  color: var(--text); font-size: 12px; font-family: var(--font);
+}
+#search:focus { outline: none; border-color: var(--primary); }
+select.fsel {
+  padding: 6px 8px; border-radius: 5px;
+  border: 1px solid var(--border2); background: var(--card);
+  color: var(--text); font-size: 12px; cursor: pointer; font-family: var(--font);
+}
+select.fsel:focus { outline: none; border-color: var(--primary); }
+.type-btn {
+  padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  cursor: pointer; border: 1px solid transparent; transition: all .15s;
+  font-family: var(--mono);
+}
+.type-btn[data-t="ALL"] { border-color: var(--border2); background: var(--card); color: var(--text); }
+.type-btn[data-t="D"]   { border-color: #c0392b; color: #c0392b; background: #fde8e8; }
+.type-btn[data-t="E"]   { border-color: #1a7a4a; color: #1a7a4a; background: #d6f5e6; }
+.type-btn[data-t="N"]   { border-color: #7c3aaa; color: #7c3aaa; background: #ede0f8; }
+.type-btn[data-t="U"]   { border-color: #4a6070; color: #4a6070; background: #e8eef2; }
+.type-btn.active { opacity: 1; }
+.type-btn:not(.active) { opacity: .45; }
+.filter-lbl { font-size: 11px; color: var(--faint); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+
+/* ── LAYOUT SPLIT ── */
+#main { display: flex; height: calc(100vh - 120px); overflow: hidden; }
+#table-wrap { flex: 1; overflow-y: auto; overflow-x: auto; }
+
+/* ── TABLE ── */
+table { width: 100%; border-collapse: collapse; min-width: 900px; }
+thead th {
+  position: sticky; top: 0;
+  background: #e4ecf7; color: var(--muted);
+  font-size: 10px; text-transform: uppercase; letter-spacing: .8px; font-weight: 600;
+  padding: 8px 10px; border-bottom: 1px solid var(--border);
+  white-space: nowrap; cursor: pointer; user-select: none;
+}
+thead th:hover { color: var(--text); }
+thead th.sort-asc::after  { content: " ▲"; }
+thead th.sort-desc::after { content: " ▼"; }
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .1s;
+}
+tbody tr:hover   { background: #eaf1fb; }
+tbody tr.active  { background: #d6e6f7 !important; }
+tbody tr.done-row { opacity: .6; }
+td { padding: 7px 10px; vertical-align: middle; }
+.td-id {
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  white-space: nowrap;
+}
+.td-fat { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.td-title { font-weight: 500; max-width: 260px; }
+.td-detail { color: var(--muted); max-width: 320px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge {
+  display: inline-block; padding: 2px 6px; border-radius: 4px;
+  font-size: 10px; font-weight: 700; font-family: var(--mono); letter-spacing: .5px;
+}
+.badge-D { background: #fde8e8; color: var(--D); border: 1px solid #f5b8b8; }
+.badge-E { background: #d6f5e6; color: var(--E); border: 1px solid #9ddcbf; }
+.badge-N { background: #ede0f8; color: var(--N); border: 1px solid #cca8e8; }
+.badge-U { background: #e8eef2; color: var(--U); border: 1px solid #b8ccda; }
+.effort-pip {
+  display: inline-flex; gap: 2px;
+}
+.pip { width: 6px; height: 6px; border-radius: 2px; background: var(--border2); }
+.pip.on { background: var(--primary); }
+.status-dot {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 500;
+}
+.status-dot::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%;
+}
+.s-open   .status-dot::before { background: var(--open); box-shadow: 0 0 5px var(--open); }
+.s-inprog .status-dot::before { background: var(--inprog); box-shadow: 0 0 5px var(--inprog); }
+.s-done   .status-dot::before { background: var(--done); box-shadow: 0 0 5px var(--done); }
+.s-open   .status-dot { color: var(--open); }
+.s-inprog .status-dot { color: var(--inprog); }
+.s-done   .status-dot { color: var(--done); }
+.done-x { font-size: 15px; color: var(--done); font-weight: 700; }
+.fat-yes { color: var(--inprog); font-size: 11px; font-weight: 600; }
+.fat-no  { color: var(--faint); font-size: 11px; }
+
+/* ── EDIT PANEL ── */
+#panel {
+  width: 0; overflow: hidden; transition: width .2s ease;
+  background: #f8fafd; border-left: 1px solid var(--border);
+  display: flex; flex-direction: column;
+}
+#panel.open { width: 400px; min-width: 380px; }
+#panel-header {
+  padding: 14px 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+#panel-id { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+#panel-close {
+  margin-left: auto; background: none; border: none; color: var(--muted);
+  font-size: 18px; cursor: pointer; line-height: 1; padding: 2px 6px;
+}
+#panel-close:hover { color: var(--text); }
+#panel-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+#panel-footer { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex-shrink: 0; }
+.form-row { display: flex; flex-direction: column; gap: 4px; }
+.form-row label { font-size: 10px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 600; }
+.form-row input, .form-row select, .form-row textarea {
+  background: var(--card); border: 1px solid var(--border2);
+  color: var(--text); padding: 7px 9px; border-radius: 5px;
+  font-size: 12px; font-family: var(--font); width: 100%;
+}
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+  outline: none; border-color: var(--primary);
+}
+.form-row textarea { resize: vertical; min-height: 80px; }
+.form-row input[type="date"] { cursor: pointer; }
+.form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.section-sep { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+.section-title { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--primary); font-weight: 700; margin-bottom: -4px; }
+.toggle-row { display: flex; align-items: center; gap: 8px; }
+.toggle {
+  width: 38px; height: 20px; background: var(--border2); border-radius: 10px;
+  position: relative; cursor: pointer; transition: background .15s; flex-shrink: 0;
+}
+.toggle.on { background: var(--primary); }
+.toggle::after {
+  content: ''; position: absolute; width: 14px; height: 14px;
+  background: #fff; border-radius: 50%; top: 3px; left: 3px; transition: left .15s;
+}
+.toggle.on::after { left: 21px; }
+
+/* ── ADD MODAL ── */
+#modal-bg {
+  display: none; position: fixed; inset: 0; background: rgba(15,30,60,0.45); z-index: 200;
+  align-items: center; justify-content: center;
+}
+#modal-bg.open { display: flex; }
+#modal {
+  background: #ffffff; border: 1px solid var(--border2);
+  border-radius: 10px; padding: 20px; width: 520px; max-height: 90vh;
+  overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.18);
+}
+#modal h2 { font-size: 14px; font-weight: 600; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+
+/* ── EMPTY STATE ── */
+#empty { display: none; padding: 60px; text-align: center; color: var(--faint); }
+#empty.show { display: block; }
+#empty svg { opacity: .3; margin-bottom: 12px; }
+
+/* ── INLINE EDITING ── */
+.ec { cursor: cell; position: relative; }
+.ec:hover { background: #dbeafe !important; outline: 1px dashed #93c5fd; outline-offset: -2px; }
+.ec:hover::after { content: '✎'; position: absolute; top: 2px; right: 4px; font-size: 9px; color: #93c5fd; pointer-events: none; }
+.ec.active-edit { padding: 0 !important; outline: 2px solid var(--primary) !important; background: #eff6ff !important; }
+.ec.active-edit input, .ec.active-edit select {
+  width: 100%; height: 100%; border: none; background: transparent;
+  padding: 7px 8px; font: inherit; font-size: 12px; color: var(--text);
+  outline: none; cursor: auto;
+}
+.ec.active-edit select { cursor: pointer; }
+/* ── NOTES ROW ── */
+.notes-row { display: none; }
+.notes-row.visible { display: table-row; }
+.notes-row td {
+  padding: 0; border-bottom: 2px solid var(--border);
+  background: #fffdf0;
+}
+.notes-inner {
+  display: flex; align-items: flex-start; gap: 0;
+  border-left: 3px solid #f59e0b;
+}
+.notes-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .6px; color: #92650a; white-space: nowrap;
+  padding: 8px 10px; align-self: flex-start; padding-top: 9px;
+}
+.notes-ta {
+  flex: 1; border: none; background: transparent; resize: none;
+  padding: 7px 10px 7px 0; font: inherit; font-size: 12px;
+  color: var(--text); outline: none; min-height: 34px;
+  line-height: 1.5;
+}
+.notes-ta::placeholder { color: #c8a45a; font-style: italic; }
+.notes-toggle-btn {
+  background: none; border: none; cursor: pointer;
+  padding: 3px 5px; color: var(--faint); font-size: 13px; line-height: 1;
+  border-radius: 3px; transition: all .12s; flex-shrink: 0;
+}
+.notes-toggle-btn:hover { background: #fef3c7; color: #92650a; }
+.notes-toggle-btn.has-notes { color: #c07a00; }
+
+/* ── SP STATUS ── */
+#sp-status {
+  display:flex; align-items:center; gap:6px; padding:4px 10px; border-radius:5px;
+  font-size:11px; font-weight:600; border:1px solid transparent; white-space:nowrap; cursor:default;
+}
+#sp-status.sp-local   { background:#f0f4f8; border-color:#dde3ec; color:#5a6a82; }
+#sp-status.sp-conn    { background:#d6f5e6; border-color:#9ddcbf; color:#1a7a4a; }
+#sp-status.sp-syncing { background:#fef3c7; border-color:#fbbf24; color:#92650a; }
+#sp-status.sp-error   { background:#fde8e8; border-color:#f5b8b8; color:#c0392b; }
+#sp-status .dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+#sp-status.sp-local   .dot { background:#9aabb8; }
+#sp-status.sp-conn    .dot { background:#1a7a4a; box-shadow:0 0 5px #1a7a4a88; }
+#sp-status.sp-syncing .dot { background:#f59e0b; animation:blink .8s infinite; }
+#sp-status.sp-error   .dot { background:#c0392b; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+#loading-overlay {
+  display:none; position:fixed; inset:0; background:rgba(240,244,248,.88);
+  z-index:500; align-items:center; justify-content:center; flex-direction:column; gap:12px;
+}
+#loading-overlay.show { display:flex; }
+#loading-overlay .spin {
+  width:36px; height:36px; border:3px solid var(--border2);
+  border-top-color:var(--primary); border-radius:50%; animation:spin .7s linear infinite;
+}
+@keyframes spin { to{transform:rotate(360deg)} }
+#setup-bg {
+  display:none; position:fixed; inset:0; background:rgba(15,30,60,.45); z-index:300;
+  align-items:center; justify-content:center;
+}
+#setup-bg.open { display:flex; }
+#setup-box {
+  background:#fff; border:1px solid var(--border2); border-radius:10px; padding:24px;
+  width:500px; box-shadow:0 8px 40px rgba(0,0,0,.18); display:flex; flex-direction:column; gap:14px;
+}
+#setup-box h2 { font-size:15px; font-weight:700; }
+#setup-box p  { font-size:12px; color:var(--muted); line-height:1.6; }
+.setup-step { background:#f4f7fb; border:1px solid var(--border); border-radius:6px; padding:10px 14px; display:flex; align-items:flex-start; gap:10px; }
+.setup-step .num { width:22px; height:22px; border-radius:50%; background:var(--primary); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; }
+.setup-step p { margin:0; font-size:12px; color:var(--text); }
+#setup-log { background:#f4f7fb; border:1px solid var(--border); border-radius:5px; padding:8px 10px; font-size:11px; font-family:var(--mono); color:var(--muted); max-height:120px; overflow-y:auto; display:none; }
+#setup-log.show { display:block; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar-track { background: #f0f4f8; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed; bottom: 20px; right: 20px; z-index: 999;
+  background: #1d3a6e; border: 1px solid #2a52a0; color: #fff;
+  padding: 10px 16px; border-radius: 6px; font-size: 12px;
+  transform: translateY(60px); opacity: 0; transition: all .2s;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <div>
+    <div id="header" style="position:static;background:none;border:none;padding:0;display:block;">
+      <h1>LARAMIEFA — FAT Action Item Tracker</h1>
+      <div class="sub">TK Polysius &nbsp;·&nbsp; CONFIDENTIAL &nbsp;·&nbsp; Preheater FAT</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="hbtn" onclick="exportCSV()">Export CSV</button>
+  <button class="hbtn" onclick="exportJSON()">Export JSON</button>
+  <button class="hbtn" style="color:#c0392b;border-color:#e8a090;font-weight:600" onclick="exportPDF()">⬇ Export PDF</button>
+  <label class="hbtn" style="cursor:pointer">Import JSON<input type="file" accept=".json" style="display:none" onchange="importJSON(event)"></label>
+  <button class="hbtn" onclick="refreshFromSP()" title="Reload data from SharePoint">↻ Refresh</button>
+  <button class="hbtn" onclick="resetToDefaults()">↺ Reset</button>
+  <div id="sp-status" class="sp-local"><span class="dot"></span><span id="sp-label">Local</span></div>
+  <button class="hbtn primary" onclick="openAddModal()">+ Add Item</button>
+</div>
+
+<!-- LOADING OVERLAY -->
+<div id="loading-overlay">
+  <div class="spin"></div>
+  <div style="font-size:13px;color:var(--muted);font-weight:500" id="loading-msg">Loading…</div>
+</div>
+
+<!-- SETUP MODAL -->
+<div id="setup-bg">
+  <div id="setup-box">
+    <h2>SharePoint List Setup</h2>
+    <p>The app detected it is running inside SharePoint, but the <strong>LARAMIEFA_FAT</strong> list does not exist yet. Click <em>Create List</em> to create it and load the 78 default items. You need at least <strong>Site Member</strong> permissions.</p>
+    <div class="setup-step"><span class="num">1</span><p>Creates a SharePoint list named <strong>LARAMIEFA_FAT</strong> with all required columns.</p></div>
+    <div class="setup-step"><span class="num">2</span><p>Seeds the list with all 78 original FAT action items. Takes about 30 seconds.</p></div>
+    <div class="setup-step"><span class="num">3</span><p>From then on every change is saved directly to SharePoint — all team members see live data.</p></div>
+    <div id="setup-log"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="hbtn" onclick="closeSetup()">Skip (use local)</button>
+      <button class="hbtn primary" id="setup-btn" onclick="runSetup()">Create List &amp; Seed Data</button>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div id="stats">
+  <div class="stat-card">         <div class="val" id="s-total">0</div><div class="lbl">Total Items</div></div>
+  <div class="stat-card c-open">  <div class="val" id="s-open">0</div> <div class="lbl">Open</div></div>
+  <div class="stat-card c-prog">  <div class="val" id="s-prog">0</div> <div class="lbl">In Progress</div></div>
+  <div class="stat-card c-done">  <div class="val" id="s-done">0</div> <div class="lbl">Done</div></div>
+  <div style="width:1px;background:var(--border);margin:0 4px;"></div>
+  <div class="stat-card c-D"><div class="val" id="s-D">0</div><div class="lbl">Deficiencies</div></div>
+  <div class="stat-card c-E"><div class="val" id="s-E">0</div><div class="lbl">Enhancements</div></div>
+  <div class="stat-card c-N"><div class="val" id="s-N">0</div><div class="lbl">New Features</div></div>
+  <div class="stat-card">         <div class="val" id="s-U">0</div><div class="lbl">Unclassified</div></div>
+</div>
+
+<!-- FILTERS -->
+<div id="filters">
+  <span class="filter-lbl">Type</span>
+  <button class="type-btn active" data-t="ALL" onclick="setTypeFilter('ALL',this)">ALL</button>
+  <button class="type-btn active" data-t="D"   onclick="setTypeFilter('D',this)">D – Deficiency</button>
+  <button class="type-btn active" data-t="E"   onclick="setTypeFilter('E',this)">E – Enhancement</button>
+  <button class="type-btn active" data-t="N"   onclick="setTypeFilter('N',this)">N – New Feature</button>
+  <button class="type-btn active" data-t="U"   onclick="setTypeFilter('U',this)">U – Unclassified</button>
+  <span class="filter-lbl" style="margin-left:8px">Effort</span>
+  <select class="fsel" id="f-effort" onchange="render()">
+    <option value="">All</option>
+    <option value="0">E0 – Unrated</option>
+    <option value="1">1 – Small</option>
+    <option value="2">2 – Medium</option>
+    <option value="3">3 – Large</option>
+  </select>
+  <span class="filter-lbl">Status</span>
+  <select class="fsel" id="f-status" onchange="render()">
+    <option value="">All</option>
+    <option value="open">Open</option>
+    <option value="inprogress">In Progress</option>
+    <option value="done">Done</option>
+  </select>
+  <span class="filter-lbl">FAT Related</span>
+  <select class="fsel" id="f-fat" onchange="render()">
+    <option value="">All</option>
+    <option value="yes">Yes</option>
+    <option value="no">No</option>
+  </select>
+  <input id="search" type="text" placeholder="Search title / detail / requested by…" oninput="render()">
+</div>
+
+<!-- MAIN SPLIT -->
+<div id="main">
+  <div id="table-wrap">
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th onclick="sortBy('id')">ID</th>
+          <th onclick="sortBy('fatRef')">FAT #</th>
+          <th onclick="sortBy('title')">Title</th>
+          <th>Detail</th>
+          <th onclick="sortBy('type')">Type</th>
+          <th onclick="sortBy('effort')">Effort</th>
+          <th onclick="sortBy('fatRelated')">FAT Related</th>
+          <th onclick="sortBy('requestedBy')">Requested By</th>
+          <th onclick="sortBy('dateEntered')">Date Entered</th>
+          <th onclick="sortBy('status')">Status ✎</th>
+          <th onclick="sortBy('doneBy')">Done By ✎</th>
+          <th onclick="sortBy('dateCompleted')">Date Done ✎</th>
+          <th title="Toggle work notes">Notes</th>
+          <th>✓</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div id="empty">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <p>No items match the current filters.</p>
+    </div>
+  </div>
+
+  <!-- EDIT PANEL -->
+  <div id="panel">
+    <div id="panel-header">
+      <span id="panel-id"></span>
+      <span id="panel-badge" class="badge" style="margin-left:6px"></span>
+      <button id="panel-close" onclick="closePanel()">✕</button>
+    </div>
+    <div id="panel-body">
+      <div class="section-title">IDENTIFICATION</div>
+      <div class="form-2col">
+        <div class="form-row">
+          <label>ID (auto)</label>
+          <input id="p-id" readonly style="opacity:.5;cursor:default">
+        </div>
+        <div class="form-row">
+          <label>FAT Reference #</label>
+          <input id="p-fatRef" type="text" placeholder="e.g. 03">
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Title</label>
+        <input id="p-title" type="text">
+      </div>
+      <div class="form-row">
+        <label>Detail / Description</label>
+        <textarea id="p-detail" rows="3"></textarea>
+      </div>
+      <div class="form-2col">
+        <div class="form-row">
+          <label>Type</label>
+          <select id="p-type" onchange="updatePanelBadge()">
+            <option value="D">D – Deficiency</option>
+            <option value="E">E – Enhancement</option>
+            <option value="N">N – New Feature</option>
+            <option value="U">U – Unclassified</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Effort Level</label>
+          <select id="p-effort">
+            <option value="0">0 – Unrated</option>
+            <option value="1">1 – Small</option>
+            <option value="2">2 – Medium</option>
+            <option value="3">3 – Large</option>
+          </select>
+        </div>
+      </div>
+      <hr class="section-sep">
+      <div class="section-title">ORIGIN</div>
+      <div class="form-row">
+        <label>Requested By</label>
+        <input id="p-requestedBy" type="text" placeholder="Name or department">
+      </div>
+      <div class="form-2col">
+        <div class="form-row">
+          <label>Date Entered</label>
+          <input id="p-dateEntered" type="date">
+        </div>
+        <div class="form-row">
+          <label>FAT Related</label>
+          <div class="toggle-row" style="margin-top:6px">
+            <div class="toggle" id="p-fatRelated-toggle" onclick="toggleFAT()"></div>
+            <span id="p-fatRelated-lbl" style="font-size:12px;color:var(--muted)">No</span>
+          </div>
+        </div>
+      </div>
+      <hr class="section-sep">
+      <div class="section-title">PROGRESS</div>
+      <div class="form-row">
+        <label>Status</label>
+        <select id="p-status">
+          <option value="open">Open</option>
+          <option value="inprogress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div class="form-2col">
+        <div class="form-row">
+          <label>Done By</label>
+          <input id="p-doneBy" type="text" placeholder="Name">
+        </div>
+        <div class="form-row">
+          <label>Date Completed</label>
+          <input id="p-dateCompleted" type="date">
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Work Performed</label>
+        <textarea id="p-workNotes" rows="5" placeholder="Describe what was done…"></textarea>
+      </div>
+    </div>
+    <div id="panel-footer">
+      <button class="hbtn primary" onclick="savePanel()">Save</button>
+      <button class="hbtn" onclick="closePanel()">Cancel</button>
+      <div style="flex:1"></div>
+      <button class="hbtn" style="color:#ef4444;border-color:#ef444440" onclick="deleteItem()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div id="modal-bg" onclick="e=>e.target===this&&closeModal()">
+  <div id="modal" onclick="event.stopPropagation()">
+    <h2>Add New Action Item</h2>
+    <div class="form-row"><label>Title *</label><input id="m-title" type="text" placeholder="Short descriptive title"></div>
+    <div class="form-row"><label>Detail / Description</label><textarea id="m-detail" rows="3" placeholder="What exactly needs to be done?"></textarea></div>
+    <div class="form-2col">
+      <div class="form-row"><label>Type *</label>
+        <select id="m-type">
+          <option value="D">D – Deficiency</option>
+          <option value="E">E – Enhancement</option>
+          <option value="N">N – New Feature</option>
+          <option value="U">U – Unclassified</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Effort Level</label>
+        <select id="m-effort">
+          <option value="0">0 – Unrated</option>
+          <option value="1">1 – Small</option>
+          <option value="2">2 – Medium</option>
+          <option value="3">3 – Large</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row"><label>FAT Reference #</label><input id="m-fatRef" type="text" placeholder="Original FAT item number"></div>
+    <div class="form-row"><label>Requested By</label><input id="m-requestedBy" type="text" placeholder="Name or department"></div>
+    <div class="form-2col">
+      <div class="form-row"><label>Date Entered</label><input id="m-dateEntered" type="date"></div>
+      <div class="form-row"><label>FAT Related</label>
+        <select id="m-fatRelated">
+          <option value="true">Yes</option>
+          <option value="false">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="hbtn" onclick="closeModal()">Cancel</button>
+      <button class="hbtn primary" onclick="addItem()">Add Item</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// DEFAULT DATA
+// ─────────────────────────────────────────────
+const DEFAULT_ITEMS = [
+  // D1
+  {id:"D1-01",fatRef:"03",title:"Navigation Links Verification",detail:"All HMI navigation links must be reviewed and corrected where wrong or missing.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-02",fatRef:"06",title:"Group Start Order in Controls Window",detail:"Reflect plant startup sequence; indent subgroups under master group.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-03",fatRef:"08",title:"Multi-Pack Silo – Disabled Sign Position",detail:"Move disabled indicator from bottom to top of silo graphic.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-04",fatRef:"09",title:"Bin Identification Labels",detail:"Add descriptive labels to all bins referenced by tag name (e.g., DH01, DH02).",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-05",fatRef:"11",title:"Motor Faceplate – Prerequisite vs. Status Distinction",detail:"Clearly separate prerequisite conditions from general status on motor faceplate.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-06",fatRef:"12",title:"Motor Faceplate – Wrong Banner for Remote-to-Local",detail:"Correct wrong motor switch tripped banner to reflect remote-to-local transfer.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-07",fatRef:"16",title:"Cyclone Naming – Both Top Cyclones Labeled PT01",detail:"Correct naming to properly distinguish the two top cyclones.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-08",fatRef:"17",title:"Kiln Feed Group – Replace Mode 1/2/3 Labels",detail:"Replace generic mode labels with descriptive text.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-09",fatRef:"21",title:"Gas Analyzer Channel Units – PPM vs. Percent",detail:"Correct all channels where PPM and percent are swapped.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-10",fatRef:"23",title:"SNCR Stack Measurement Unit",detail:"Display in pounds of NOx per short ton of clinker.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-11",fatRef:"29",title:"Group 30 – Auxiliary Drive in Stop Condition",detail:"Add auxiliary drive to the stop condition of Group 30.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-12",fatRef:"41",title:"Valve 4G1_SL01_BLV01 – Graphic Relocation",detail:"Move valve to outlet of dosing chamber on HMI graphic.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-13",fatRef:"43",title:"Step Combustor Pipe – Downcomer Connection",detail:"Reconnect step combustor pipe directly into the downcomer.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-14",fatRef:"44",title:"Mill Splitter – 0–100% Actuator Control",detail:"Change from binary left/right to a proper 0–100% proportional actuator.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-15",fatRef:"51",title:"Preheater Page – Missing Cyclone Analog Values",detail:"Complete all missing cyclone pressure and analog values on preheater page.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D1-16",fatRef:"52",title:"Kiln Inlet – Missing Temperature and Pressure Indicators",detail:"Add missing temperature and pressure indicators at kiln inlet.",type:"D",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // D2
+  {id:"D2-01",fatRef:"02",title:"Level 1 Area Buttons – Active State Highlight",detail:"Active area button must turn white when corresponding screen is open.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-02",fatRef:"15",title:"General Description Improvement (Plant-Wide)",detail:"All equipment and signal descriptions reviewed and made more descriptive.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-03",fatRef:"18",title:"Full Tag Name Display on HMI",detail:"Full tag names on HMI; no abbreviations.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-04",fatRef:"37",title:"GCT Lechler – Redundant Temperature Sensor Switchover",detail:"Verify auto-switchover to remaining sensor on failure is working.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-05",fatRef:"38",title:"Dust Collectors – Shared Group Assignment",detail:"Implement special PLC block for dust collectors shared between multiple groups.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-06",fatRef:"57",title:"Kiln Main Drive – Level 4 Detailed Diagram",detail:"Create currently missing Level 4 detailed diagram for kiln main drive.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-07",fatRef:"61",title:"GCT Temperature Setpoints from Lechler",detail:"Obtain and enter GCT temperature setpoints from Lechler.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-08",fatRef:"66",title:"Gas Analyzer Faceplates – Level 4 Completion",detail:"Complete Level 4 faceplates for all gas analyzers with full status information.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-09",fatRef:"74",title:"Faceplate Legend – Pos.1 / Pos.2 Clarification",detail:"Modify PLC to clearly define and consistently label Pos.1 and Pos.2.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D2-10",fatRef:"78",title:"Alarm Block Reset – Intermittent Failure",detail:"Investigate root cause, implement fix, document findings.",type:"D",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // D3
+  {id:"D3-01",fatRef:"20",title:"Imperial Units – Full HMI Conversion",detail:"Convert all HMI screens to imperial units at the analog input card level.",type:"D",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D3-02",fatRef:"72",title:"Carbon Lime Air Subsystem – Screen Information",detail:"Make all relevant subsystem information visible on appropriate HMI screen.",type:"D",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D3-03",fatRef:"75",title:"Analog & Alarm Limits – Update from Electrical Dept.",detail:"Enter all new scaling and alarm limits from electrical department; systematic review required.",type:"D",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"D3-04",fatRef:"76",title:"Discrete Alarms – Complete Display on HMI",detail:"Full review to identify and add all alarms currently missing from HMI alarm display.",type:"D",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // E0
+  {id:"E0-01",fatRef:"04",title:"Motor and Equipment Symbol Standards",detail:"LV motor = circle; MV motor = rectangle; subsystem = square.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-02",fatRef:"05",title:"Start/Stop Condition Blocks – Screen Placement",detail:"Move condition blocks close to associated equipment.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-03",fatRef:"07",title:"Dynamic Equipment Representation – Running State",detail:"Show large static equipment in light gray when group is running.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-04",fatRef:"13",title:"IPV Faceplate – Historical Trend",detail:"Replace real-time trend with historical trend.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-05",fatRef:"14",title:"Setpoint Faceplate – Plus/Minus Button Order",detail:"Correct button order from [+][−] to [−][+].",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-06",fatRef:"19",title:"Baghouse Penthouse Fan – Description Improvement",detail:"Improve description and contextual labeling on HMI.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-07",fatRef:"22",title:"Silo Contents – Display in Tons",detail:"Display silo contents in tons where possible.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E0-08",fatRef:"73",title:"Bypass / Fix Indicator on Level 1 and Level 2",detail:"Show visible indicator on L1/L2 when any bypass or forced value is active on L4.",type:"E",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // E1
+  {id:"E1-01",fatRef:"30",title:"Shell Fans – Start/Stop Logic and HMI Countdown",detail:"Shell fans run-on max 10 min after drive stops; show HMI countdown.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-02",fatRef:"32",title:"Blasters and Preheater Cleaning – ID Fan Interlock",detail:"Both must stop automatically when ID fan is off.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-03",fatRef:"33",title:"Kiln ID Fan Startup – Damper Positioning in Sequence",detail:"Dampers 4G1.FL01 and 4G1.FA01 must be closed during startup; in sequence, not manual.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-04",fatRef:"34",title:"Big Fan Start Interlock – Damper Position (Single-Mode)",detail:"Enforce damper positions via interlocks when large fan started in single mode.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-05",fatRef:"35",title:"Kiln Dosing – Start Condition: Downcomer Damper",detail:"Downcomer damper must be ≥90% open before kiln dosing permitted.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-06",fatRef:"42",title:"Group 58 – Fire Suppression Slide Gate Logic",detail:"Reverse fail-open logic in PLC; correct P&ID; verify suppression air pressure transmitter.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-07",fatRef:"54",title:"Cyclone Ring Cleanings – Two-Ring Display",detail:"Show both cyclone cleaning rings individually with own valve representation.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-08",fatRef:"63",title:"Dust Transport – Kiln Feed Dustbin on HMI",detail:"Add kiln feed dustbin to dust transport HMI screen.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E1-09",fatRef:"64",title:"Multi-Pack – Dust Collector Graphic Location",detail:"Correct graphic: large dust collector is DH08, not DH09.",type:"E",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // E2
+  {id:"E2-01",fatRef:"53",title:"Preheater Screen – Dust Transport Status Flag",detail:"Add dust transport info and prominent flag when transport is switched off.",type:"E",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E2-02",fatRef:"56",title:"Kiln Thruster – Enhanced Display and Alarm Logic",detail:"End positions, direction arrow, retentive movement timer, alarm on limit exceeded.",type:"E",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E2-03",fatRef:"60",title:"GCT Pre-Domain Screen – Additional Process Info",detail:"Add more relevant process information to GCT main overview screen.",type:"E",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"E2-04",fatRef:"65",title:"Aeration Cycles – Improved Control / Operator Guidance",detail:"Improve cycle control or provide clear operator guidance for adjusting cycle timing.",type:"E",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // E3
+  {id:"E3-01",fatRef:"62",title:"Baghouse – Sub-Vendor Information on HMI",detail:"Integrate baghouse sub-vendor info into HMI; PanelView/VNC is not a substitute.",type:"E",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // N1
+  {id:"N1-01",fatRef:"50",title:"Weigh Feeders – Correction Factor",detail:"Add PLC-applied, HMI-configurable correction factor for all weigh feeders.",type:"N",effort:"1",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // N2
+  {id:"N2-01",fatRef:"27",title:"Master Group Consolidation",detail:"Consolidate individual sequences into master groups (kiln auxiliaries, ball mill dosing; others TBD).",type:"N",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N2-02",fatRef:"36",title:"SNCR – Pump Stop When Control Valve Closed",detail:"Pump must stop automatically when control valve is closed.",type:"N",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N2-03",fatRef:"39",title:"Kiln Feed Diverter – Operator Confirmation",detail:"Add operator confirmation input to verify correct flange position.",type:"N",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N2-04",fatRef:"47",title:"VFD Control Unit – Tons per Hour Option",detail:"Add tons-per-hour setpoint option for applicable VFDs.",type:"N",effort:"2",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // N3
+  {id:"N3-01",fatRef:"10",title:"Level 4 Values – Move to Level 2 / Show Highest",detail:"Place Level 4 values on Level 2; show highest value on overview screen.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-02",fatRef:"24",title:"Bypass Logging",detail:"Log all bypasses via data log pro model; log full status word for end-x blocks.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-03",fatRef:"25",title:"Comprehensive Event Logging Scope",detail:"Extend logging to forced/fixed signals, large motor events, and other critical systems.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-04",fatRef:"28",title:"Preheater Blasters – Flexible Sequence",detail:"6 blaster groups with flexible valve-to-step assignment; model after Norco project.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-05",fatRef:"31",title:"Heat-Up Sequence – Functionality",detail:"Implement heat-up sequence functionality.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-06",fatRef:"40",title:"Horn AOI – Additional Signaling Patterns",detail:"Add two inputs to horn AOI for three distinct horn signals total.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-07",fatRef:"48",title:"VFD Configurable Start Value",detail:"Add configurable start value per VFD, enterable from HMI.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-08",fatRef:"49",title:"Rotary Valves – Auto/Manual Mode with Factor/Offset",detail:"Add auto/manual with per-rotary factor and offset for kiln feed discharge rotaries.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-09",fatRef:"69",title:"Pre-Burner Gas Ramp-Up on Step Combustor Trip",detail:"Auto ramp-up of pre-burner gas on step combustor trip; adjustable slope and offset from HMI.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-10",fatRef:"70",title:"Alt. Fuel Material Selection – Per-Hopper Menu",detail:"Pull-down menu per hopper for fuel type selection with associated heat consumption values.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"N3-11",fatRef:"77",title:"Discrete Alarm – Force to 0/1 for Fault Simulation",detail:"Force discrete alarm signal independently of hardware for testing; access must be restricted.",type:"N",effort:"3",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  // U
+  {id:"U-01",fatRef:"01",title:"Time Synchronization Server",detail:"Hardware time sync device required; interim Linux NTP server within project VMs.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-02",fatRef:"26",title:"Totalizers – Air and Water",detail:"Prepare totalizers for air and water consumption.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-03",fatRef:"45",title:"Air Pole – One Blower + Standby Configuration",detail:"Reconfigure from two-blower parallel to one-blower-plus-standby; option to run both if needed.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-04",fatRef:"46",title:"PID Controller Review and Approval Session",detail:"Review all PID controllers; schedule dedicated approval session separate from FAT.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-05",fatRef:"55",title:"Heat Calculation – Preheater Main Screen",detail:"Prepare formulas and display areas for heat calculation on preheater main screen.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-06",fatRef:"58",title:"Kiln Shell Scanner – Section Temperature Display",detail:"Place section temperature readings in corresponding kiln graphic sections when data is available.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-07",fatRef:"59",title:"Kiln Shell Cooling Fans – Position-Accurate Placement",detail:"Place cooling fans on HMI graphic according to actual physical position along kiln.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-08",fatRef:"67",title:"Gas Analyzer Switchover – GA02 / GA03 Maintenance Mode",detail:"Verify seamless switchover when one analyzer is in maintenance mode.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-09",fatRef:"68",title:"BMS – Gas Analyzer Signal Assignment",detail:"Confirm BMS receives only CO, O2, and CH4 from GA02 and GA03.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+  {id:"U-10",fatRef:"71",title:"Alt. Fuel Transport System – Begin Programming",detail:"Program alternative fuel transport system; signals are available.",type:"U",effort:"0",fatRelated:true,requestedBy:"",dateEntered:"2026-05-21",status:"open",doneBy:"",dateCompleted:"",workNotes:""},
+];
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const LS_KEY = 'laramiefa_fat_v1';
+let items = [];
+let activeId = null;
+let sortCol = 'id';
+let sortDir = 1;
+let typeFilters = new Set(['ALL']);
+let fatToggleVal = false;
+
+// ─────────────────────────────────────────────
+// SHAREPOINT DATA LAYER
+// ─────────────────────────────────────────────
+const SP = {
+  enabled: false,
+  ready:   false,
+  webUrl:  '',
+  listName:'LARAMIEFA_FAT',
+  _listType: '',
+  _digest:   null,
+  _digestExp: 0,
+  _syncQueue: [],
+  _syncing:   false,
+
+  // ── Detect SharePoint context ──
+  detect() {
+    try {
+      if (typeof _spPageContextInfo !== 'undefined' && _spPageContextInfo.webAbsoluteUrl) {
+        this.webUrl = _spPageContextInfo.webAbsoluteUrl.replace(/\/$/, '');
+        this.enabled = true; return true;
+      }
+    } catch(e) {}
+    const href = window.location.href;
+    if (/sharepoint\.com|\.sharepoint\./i.test(href) || href.includes('/_layouts/')) {
+      const m = href.match(/(https?:\/\/[^\/]+(?:\/sites\/[^\/]+|\/teams\/[^\/]+)?)/i);
+      if (m) { this.webUrl = m[1]; this.enabled = true; return true; }
+    }
+    return false;
+  },
+
+  // ── Request digest (CSRF token) ──
+  async getDigest() {
+    if (this._digest && Date.now() < this._digestExp) return this._digest;
+    const r = await fetch(`${this.webUrl}/_api/contextinfo`, {
+      method:'POST', credentials:'include',
+      headers:{'Accept':'application/json;odata=verbose','Content-Type':'application/json;odata=verbose'}
+    });
+    if (!r.ok) throw new Error(`Context info failed: ${r.status}`);
+    const d = await r.json();
+    this._digest    = d.d.GetContextWebInformation.FormDigestValue;
+    this._digestExp = Date.now() + 25*60000;
+    return this._digest;
+  },
+
+  // ── Check list exists ──
+  async listExists() {
+    try {
+      const r = await fetch(`${this.webUrl}/_api/web/lists/getbytitle('${this.listName}')`, {
+        credentials:'include', headers:{'Accept':'application/json;odata=verbose'}
+      });
+      if (r.ok) {
+        const d = await r.json();
+        this._listType = d.d.ListItemEntityTypeFullName;
+        return true;
+      }
+      return false;
+    } catch(e) { return false; }
+  },
+
+  // ── Load all items from SP ──
+  async loadAll() {
+    let url = `${this.webUrl}/_api/web/lists/getbytitle('${this.listName}')/items?$top=500&$orderby=ItemID asc`;
+    const results = [];
+    while (url) {
+      const r = await fetch(url, {
+        credentials:'include', headers:{'Accept':'application/json;odata=verbose'}
+      });
+      if (!r.ok) throw new Error(`SP load failed: ${r.status}`);
+      const d = await r.json();
+      results.push(...d.d.results.map(i => this.fromSP(i)));
+      url = d.d.__next || null;
+    }
+    return results;
+  },
+
+  // ── Create one item ──
+  async createOne(item) {
+    const digest = await this.getDigest();
+    const r = await fetch(`${this.webUrl}/_api/web/lists/getbytitle('${this.listName}')/items`, {
+      method:'POST', credentials:'include',
+      headers:{
+        'Accept':'application/json;odata=verbose',
+        'Content-Type':'application/json;odata=verbose',
+        'X-RequestDigest': digest
+      },
+      body: JSON.stringify(this.toSP(item))
+    });
+    if (!r.ok) { const t = await r.text(); throw new Error(`SP create failed: ${r.status} ${t.slice(0,120)}`); }
+    const d = await r.json();
+    return d.d.Id;
+  },
+
+  // ── Update one item ──
+  async updateOne(item) {
+    if (!item._spId) { item._spId = await this.createOne(item); return; }
+    const digest = await this.getDigest();
+    const r = await fetch(`${this.webUrl}/_api/web/lists/getbytitle('${this.listName}')/items(${item._spId})`, {
+      method:'POST', credentials:'include',
+      headers:{
+        'Accept':'application/json;odata=verbose',
+        'Content-Type':'application/json;odata=verbose',
+        'X-RequestDigest': digest,
+        'X-HTTP-Method':'MERGE',
+        'IF-MATCH':'*'
+      },
+      body: JSON.stringify(this.toSP(item))
+    });
+    if (!r.ok) { const t = await r.text(); throw new Error(`SP update failed: ${r.status} ${t.slice(0,120)}`); }
+  },
+
+  // ── Delete one item ──
+  async deleteOne(spId) {
+    const digest = await this.getDigest();
+    const r = await fetch(`${this.webUrl}/_api/web/lists/getbytitle('${this.listName}')/items(${spId})`, {
+      method:'POST', credentials:'include',
+      headers:{
+        'Accept':'application/json;odata=verbose',
+        'Content-Type':'application/json;odata=verbose',
+        'X-RequestDigest': digest,
+        'X-HTTP-Method':'DELETE',
+        'IF-MATCH':'*'
+      }
+    });
+    if (!r.ok) throw new Error(`SP delete failed: ${r.status}`);
+  },
+
+  // ── Field mapping: our format → SP ──
+  toSP(item) {
+    const obj = {
+      '__metadata': { 'type': this._listType || `SP.Data.${this.listName}ListItem` },
+      'Title':         item.id       || '',
+      'ItemTitle':     item.title    || '',
+      'FATRef':        item.fatRef   || '',
+      'Detail':        item.detail   || '',
+      'ItemType':      item.type     || 'U',
+      'Effort':        String(item.effort ?? '0'),
+      'FATRelated':    !!item.fatRelated,
+      'RequestedBy':   item.requestedBy   || '',
+      'Status':        item.status        || 'open',
+      'DoneBy':        item.doneBy        || '',
+      'WorkNotes':     item.workNotes     || '',
+      'DateEntered':   item.dateEntered   ? item.dateEntered   + 'T00:00:00Z' : null,
+      'DateCompleted': item.dateCompleted ? item.dateCompleted + 'T00:00:00Z' : null,
+    };
+    return obj;
+  },
+
+  // ── Field mapping: SP → our format ──
+  fromSP(sp) {
+    return {
+      _spId:         sp.Id,
+      id:            sp.Title         || '',
+      title:         sp.ItemTitle     || sp.Title || '',
+      fatRef:        sp.FATRef        || '',
+      detail:        sp.Detail        || '',
+      type:          sp.ItemType      || 'U',
+      effort:        sp.Effort        || '0',
+      fatRelated:    !!sp.FATRelated,
+      requestedBy:   sp.RequestedBy   || '',
+      dateEntered:   sp.DateEntered   ? sp.DateEntered.split('T')[0]   : '',
+      status:        sp.Status        || 'open',
+      doneBy:        sp.DoneBy        || '',
+      dateCompleted: sp.DateCompleted ? sp.DateCompleted.split('T')[0] : '',
+      workNotes:     sp.WorkNotes     || '',
+    };
+  },
+
+  // ── Queue a background sync ──
+  queueSync(item) {
+    // Deduplicate: replace existing queued op for same id
+    this._syncQueue = this._syncQueue.filter(q => q.id !== item.id);
+    this._syncQueue.push({ ...item });
+    this._processSyncQueue();
+  },
+
+  queueDelete(spId) {
+    this._syncQueue.push({ _delete: true, _spId: spId });
+    this._processSyncQueue();
+  },
+
+  async _processSyncQueue() {
+    if (this._syncing || !this._syncQueue.length) return;
+    this._syncing = true;
+    setSPStatus('syncing', 'Syncing…');
+    while (this._syncQueue.length) {
+      const op = this._syncQueue.shift();
+      try {
+        if (op._delete) { await this.deleteOne(op._spId); }
+        else {
+          await this.updateOne(op);
+          // Write back _spId to the live items array
+          const live = items.find(i => i.id === op.id);
+          if (live && op._spId) live._spId = op._spId;
+        }
+        localStorage.setItem(LS_KEY, JSON.stringify(items));
+      } catch(e) {
+        setSPStatus('error', 'Sync error — see console');
+        console.error('[SP Sync]', e);
+        this._syncing = false; return;
+      }
+    }
+    this._syncing = false;
+    setSPStatus('connected', '● SharePoint');
+  },
+
+  // ── Create list + columns + seed ──
+  async createList(logFn) {
+    const digest = await this.getDigest();
+    const hdrs = {
+      'Accept':'application/json;odata=verbose',
+      'Content-Type':'application/json;odata=verbose',
+      'X-RequestDigest': digest
+    };
+
+    logFn('Creating list…');
+    const lr = await fetch(`${this.webUrl}/_api/web/lists`, {
+      method:'POST', credentials:'include', headers: hdrs,
+      body: JSON.stringify({
+        '__metadata':{'type':'SP.List'},
+        'AllowContentTypes':false, 'BaseTemplate':100,
+        'Description':'LARAMIEFA FAT Action Items — auto-created',
+        'Title': this.listName
+      })
+    });
+    if (!lr.ok) throw new Error(`List creation failed: ${lr.status} ${(await lr.text()).slice(0,200)}`);
+    const ld = await lr.json();
+    this._listType = ld.d.ListItemEntityTypeFullName;
+    logFn('List created. Adding columns…');
+
+    const fields = [
+      { Title:'ItemTitle',     FieldTypeKind:2 },
+      { Title:'FATRef',        FieldTypeKind:2 },
+      { Title:'Detail',        FieldTypeKind:3, RichText:false },
+      { Title:'ItemType',      FieldTypeKind:2 },
+      { Title:'Effort',        FieldTypeKind:2 },
+      { Title:'FATRelated',    FieldTypeKind:8 },
+      { Title:'RequestedBy',   FieldTypeKind:2 },
+      { Title:'DateEntered',   FieldTypeKind:4, DateTimeCalendarType:0 },
+      { Title:'Status',        FieldTypeKind:2 },
+      { Title:'DoneBy',        FieldTypeKind:2 },
+      { Title:'DateCompleted', FieldTypeKind:4, DateTimeCalendarType:0 },
+      { Title:'WorkNotes',     FieldTypeKind:3, RichText:false },
+    ];
+
+    for (const f of fields) {
+      const fr = await fetch(`${this.webUrl}/_api/web/lists/getbytitle('${this.listName}')/fields`, {
+        method:'POST', credentials:'include', headers: hdrs,
+        body: JSON.stringify({ '__metadata':{'type':'SP.Field'}, ...f })
+      });
+      if (!fr.ok) logFn(`Warning: column ${f.Title} — ${fr.status}`);
+      else logFn(`  + ${f.Title}`);
+    }
+
+    logFn(`Seeding ${DEFAULT_ITEMS.length} items (this takes ~30s)…`);
+    for (const item of DEFAULT_ITEMS) {
+      await this.createOne({ ...item });
+    }
+    logFn('Done! Loading data…');
+  }
+};
+
+// ─────────────────────────────────────────────
+// SP STATUS INDICATOR
+// ─────────────────────────────────────────────
+function setSPStatus(state, label) {
+  const el = document.getElementById('sp-status');
+  const lb = document.getElementById('sp-label');
+  el.className = '';
+  el.classList.add({ connected:'sp-conn', syncing:'sp-syncing', error:'sp-error', local:'sp-local' }[state] || 'sp-local');
+  lb.textContent = label;
+}
+
+// ─────────────────────────────────────────────
+// SETUP MODAL
+// ─────────────────────────────────────────────
+function closeSetup() { document.getElementById('setup-bg').classList.remove('open'); }
+
+async function runSetup() {
+  const btn = document.getElementById('setup-btn');
+  const log = document.getElementById('setup-log');
+  btn.disabled = true; btn.textContent = 'Working…';
+  log.classList.add('show'); log.textContent = '';
+  const logFn = msg => { log.textContent += msg + '\n'; log.scrollTop = log.scrollHeight; };
+  try {
+    await SP.createList(logFn);
+    const loaded = await SP.loadAll();
+    items = loaded;
+    localStorage.setItem(LS_KEY, JSON.stringify(items));
+    SP.ready = true;
+    closeSetup();
+    setSPStatus('connected', '● SharePoint');
+    render();
+    toast(`SharePoint list ready — ${items.length} items loaded`);
+  } catch(e) {
+    logFn('ERROR: ' + e.message);
+    btn.disabled = false; btn.textContent = 'Retry';
+    setSPStatus('error', 'Setup failed');
+  }
+}
+
+// ─────────────────────────────────────────────
+// LOAD & SAVE
+// ─────────────────────────────────────────────
+async function load() {
+  const overlay = document.getElementById('loading-overlay');
+  const msg     = document.getElementById('loading-msg');
+
+  // Always load local first for instant display
+  const raw = localStorage.getItem(LS_KEY);
+  items = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+  render();
+
+  if (!SP.detect()) {
+    setSPStatus('local', 'Local storage');
+    return;
+  }
+
+  setSPStatus('syncing', 'Connecting…');
+  overlay.classList.add('show');
+  msg.textContent = 'Connecting to SharePoint…';
+
+  try {
+    const exists = await SP.listExists();
+    if (!exists) {
+      overlay.classList.remove('show');
+      setSPStatus('error', 'List not found');
+      document.getElementById('setup-bg').classList.add('open');
+      return;
+    }
+    msg.textContent = 'Loading items from SharePoint…';
+    items = await SP.loadAll();
+    localStorage.setItem(LS_KEY, JSON.stringify(items));
+    SP.ready = true;
+    setSPStatus('connected', '● SharePoint');
+    render();
+  } catch(e) {
+    console.error('[SP Load]', e);
+    setSPStatus('error', 'SP error — using local');
+    toast('SharePoint unavailable — using local data');
+  } finally {
+    overlay.classList.remove('show');
+  }
+}
+
+function save() {
+  // Always write to localStorage immediately
+  localStorage.setItem(LS_KEY, JSON.stringify(items));
+}
+
+function saveItem(item) {
+  save();
+  if (SP.ready) SP.queueSync(item);
+}
+
+async function refreshFromSP() {
+  if (!SP.enabled) { toast('Not connected to SharePoint'); return; }
+  const overlay = document.getElementById('loading-overlay');
+  const msg = document.getElementById('loading-msg');
+  overlay.classList.add('show'); msg.textContent = 'Refreshing from SharePoint…';
+  try {
+    items = await SP.loadAll();
+    localStorage.setItem(LS_KEY, JSON.stringify(items));
+    render(); toast(`Refreshed — ${items.length} items`);
+    setSPStatus('connected', '● SharePoint');
+  } catch(e) {
+    toast('Refresh failed: ' + e.message);
+    setSPStatus('error', 'Refresh failed');
+  } finally { overlay.classList.remove('show'); }
+}
+
+
+
+// ─────────────────────────────────────────────
+// ID GENERATION for new items
+// ─────────────────────────────────────────────
+function generateId(type, effort) {
+  const prefix = type === 'U' ? 'U' : `${type}${effort}`;
+  const existing = items.filter(i => i.id.startsWith(prefix + '-'));
+  const nums = existing.map(i => parseInt(i.id.split('-').pop()) || 0);
+  const next = (nums.length ? Math.max(...nums) : 0) + 1;
+  return `${prefix}-${String(next).padStart(2,'0')}`;
+}
+
+// ─────────────────────────────────────────────
+// FILTER & SORT
+// ─────────────────────────────────────────────
+function getFiltered() {
+  const q      = document.getElementById('search').value.toLowerCase();
+  const effort = document.getElementById('f-effort').value;
+  const status = document.getElementById('f-status').value;
+  const fat    = document.getElementById('f-fat').value;
+
+  return items
+    .filter(i => {
+      if (!typeFilters.has('ALL') && !typeFilters.has(i.type)) return false;
+      if (effort && i.effort !== effort) return false;
+      if (status) {
+        const s = i.status === 'done' ? 'done' : i.status === 'inprogress' ? 'inprogress' : 'open';
+        if (s !== status) return false;
+      }
+      if (fat === 'yes' && !i.fatRelated) return false;
+      if (fat === 'no'  &&  i.fatRelated) return false;
+      if (q) {
+        const hay = [i.id, i.fatRef, i.title, i.detail, i.requestedBy, i.doneBy, i.workNotes].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a,b) => {
+      let va = a[sortCol] ?? '', vb = b[sortCol] ?? '';
+      if (typeof va === 'boolean') va = va ? 1 : 0;
+      if (typeof vb === 'boolean') vb = vb ? 1 : 0;
+      return va < vb ? -sortDir : va > vb ? sortDir : 0;
+    });
+}
+
+function setTypeFilter(t, btn) {
+  if (t === 'ALL') {
+    typeFilters = new Set(['ALL']);
+  } else {
+    typeFilters.delete('ALL');
+    if (typeFilters.has(t)) { typeFilters.delete(t); if (!typeFilters.size) typeFilters.add('ALL'); }
+    else typeFilters.add(t);
+  }
+  document.querySelectorAll('.type-btn').forEach(b => {
+    b.classList.toggle('active', typeFilters.has(b.dataset.t) || typeFilters.has('ALL'));
+  });
+  render();
+}
+
+function sortBy(col) {
+  if (sortCol === col) sortDir *= -1; else { sortCol = col; sortDir = 1; }
+  document.querySelectorAll('thead th').forEach(th => th.classList.remove('sort-asc','sort-desc'));
+  const ths = document.querySelectorAll('thead th');
+  const cols = ['id','fatRef','title','detail','type','effort','fatRelated','requestedBy','dateEntered','status','doneBy','dateCompleted','done'];
+  const idx = cols.indexOf(col);
+  if (idx >= 0) ths[idx]?.classList.add(sortDir > 0 ? 'sort-asc' : 'sort-desc');
+  render();
+}
+
+// ─────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────
+const effortLabels = {0:'–',1:'Small',2:'Medium',3:'Large'};
+const effortTips   = {0:'Unrated',1:'Small effort',2:'Medium effort',3:'Large effort'};
+
+function pips(n) {
+  const max = 3; let h = '';
+  for (let i=1;i<=max;i++) h += `<span class="pip${i<=n?' on':''}"></span>`;
+  return `<span class="effort-pip" title="${effortTips[n]||''}">${h}</span>`;
+}
+
+function render() {
+  const data = getFiltered();
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('empty');
+
+  // Stats
+  document.getElementById('s-total').textContent = items.length;
+  document.getElementById('s-open').textContent  = items.filter(i=>i.status==='open').length;
+  document.getElementById('s-prog').textContent  = items.filter(i=>i.status==='inprogress').length;
+  document.getElementById('s-done').textContent  = items.filter(i=>i.status==='done').length;
+  document.getElementById('s-D').textContent     = items.filter(i=>i.type==='D').length;
+  document.getElementById('s-E').textContent     = items.filter(i=>i.type==='E').length;
+  document.getElementById('s-N').textContent     = items.filter(i=>i.type==='N').length;
+  document.getElementById('s-U').textContent     = items.filter(i=>i.type==='U').length;
+
+  if (!data.length) { tbody.innerHTML=''; empty.classList.add('show'); return; }
+  empty.classList.remove('show');
+
+  // Preserve open notes rows across re-renders
+  const openNotes = new Set();
+  document.querySelectorAll('.notes-row.visible').forEach(r => openNotes.add(r.dataset.id));
+
+  const sl = s => s==='done'?'Done':s==='inprogress'?'In Progress':'Open';
+  const sc = s => s==='done'?'s-done':s==='inprogress'?'s-inprog':'s-open';
+
+  tbody.innerHTML = data.map(i => {
+    const hasNotes = !!(i.workNotes && i.workNotes.trim());
+    const notesOpen = openNotes.has(i.id) || hasNotes;
+    return `
+<tr class="${sc(i.status)}${i.status==='done'?' done-row':''} item-row" data-id="${i.id}" onclick="rowClick(event,'${i.id}')">
+  <td class="td-id" style="color:var(--${i.type})">${i.id}</td>
+  <td class="td-fat">${i.fatRef||'—'}</td>
+  <td class="td-title">${esc(i.title)}</td>
+  <td class="td-detail" title="${esc(i.detail)}">${esc(i.detail)}</td>
+  <td><span class="badge badge-${i.type}">${i.type}</span></td>
+  <td>${pips(parseInt(i.effort)||0)}</td>
+  <td class="${i.fatRelated?'fat-yes':'fat-no'}">${i.fatRelated?'✔ Yes':'No'}</td>
+  <td>${esc(i.requestedBy)||'<span style="color:var(--faint)">—</span>'}</td>
+  <td style="color:var(--muted)">${i.dateEntered||'—'}</td>
+  <td class="ec" data-field="status" data-id="${i.id}" ondblclick="startInlineEdit(event,this)" onclick="event.stopPropagation()">
+    <span class="status-dot">${sl(i.status)}</span>
+  </td>
+  <td class="ec" data-field="doneBy" data-id="${i.id}" ondblclick="startInlineEdit(event,this)" onclick="event.stopPropagation()">
+    ${esc(i.doneBy)||'<span style="color:var(--faint)">—</span>'}
+  </td>
+  <td class="ec" data-field="dateCompleted" data-id="${i.id}" ondblclick="startInlineEdit(event,this)" onclick="event.stopPropagation()">
+    <span style="color:var(--muted)">${i.dateCompleted||'—'}</span>
+  </td>
+  <td onclick="event.stopPropagation()">
+    <button class="notes-toggle-btn${hasNotes?' has-notes':''}"
+      title="${hasNotes?'Has notes – click to toggle':'Add work notes'}"
+      onclick="toggleNotesRow('${i.id}')">
+      ${hasNotes?'📝':'＋'}
+    </button>
+  </td>
+  <td>${i.status==='done'?'<span class="done-x">✓</span>':''}</td>
+</tr>
+<tr class="notes-row${notesOpen?' visible':''}" data-id="${i.id}">
+  <td colspan="14">
+    <div class="notes-inner">
+      <span class="notes-label">Work Performed</span>
+      <textarea class="notes-ta" data-id="${i.id}"
+        placeholder="Describe what was done…"
+        oninput="saveNotes(this)"
+        onclick="event.stopPropagation()"
+        rows="2">${esc(i.workNotes||'')}</textarea>
+    </div>
+  </td>
+</tr>`;
+  }).join('');
+
+  if (activeId) document.querySelector(`tr.item-row[data-id="${activeId}"]`)?.classList.add('active');
+}
+
+function rowClick(e, id) {
+  if (e.target.closest('.ec') || e.target.closest('.notes-ta') || e.target.closest('.notes-toggle-btn')) return;
+  openPanel(id);
+}
+
+function toggleNotesRow(id) {
+  const row = document.querySelector(`.notes-row[data-id="${id}"]`);
+  if (!row) return;
+  const nowVisible = row.classList.toggle('visible');
+  if (nowVisible) {
+    const ta = row.querySelector('textarea');
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  }
+}
+
+function saveNotes(ta) {
+  const id = ta.dataset.id;
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  it.workNotes = ta.value;
+  saveItem(it);
+  const btn = document.querySelector(`.item-row[data-id="${id}"] .notes-toggle-btn`);
+  if (btn) {
+    const has = !!ta.value.trim();
+    btn.classList.toggle('has-notes', has);
+    btn.title = has ? 'Has notes – click to toggle' : 'Add work notes';
+    btn.textContent = has ? '📝' : '＋';
+  }
+}
+
+function startInlineEdit(e, cell) {
+  e.stopPropagation();
+  if (cell.classList.contains('active-edit')) return;
+  const field = cell.dataset.field;
+  const id    = cell.dataset.id;
+  const it    = items.find(i => i.id === id);
+  if (!it) return;
+
+  cell.classList.add('active-edit');
+  const val = it[field] || '';
+  let input;
+
+  if (field === 'status') {
+    input = document.createElement('select');
+    [['open','Open'],['inprogress','In Progress'],['done','Done']].forEach(([v,l]) => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = l;
+      if (v === val) o.selected = true;
+      input.appendChild(o);
+    });
+  } else if (field === 'dateCompleted') {
+    input = document.createElement('input');
+    input.type = 'date'; input.value = val;
+  } else {
+    input = document.createElement('input');
+    input.type = 'text';
+    input.value = (val === '—' ? '' : val);
+    input.placeholder = 'Name';
+  }
+
+  cell.innerHTML = '';
+  cell.appendChild(input);
+  input.focus();
+  if (input.type === 'text') input.select();
+
+  const commit = () => {
+    it[field] = input.value;
+    if (field === 'status' && input.value === 'done' && !it.dateCompleted)
+      it.dateCompleted = new Date().toISOString().slice(0,10);
+    saveItem(it);
+    render();
+    // Re-open notes row if it had notes
+    if ((it.workNotes||'').trim()) {
+      const nr = document.querySelector(`.notes-row[data-id="${id}"]`);
+      if (nr) nr.classList.add('visible');
+    }
+  };
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter')  input.blur();
+    if (ev.key === 'Escape') { input.removeEventListener('blur', commit); render(); }
+  });
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ─────────────────────────────────────────────
+// PANEL
+// ─────────────────────────────────────────────
+function openPanel(id) {
+  activeId = id;
+  const it = items.find(i=>i.id===id);
+  if (!it) return;
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('panel-id').textContent = it.id;
+  const b = document.getElementById('panel-badge');
+  b.textContent = it.type;
+  b.className = `badge badge-${it.type}`;
+
+  document.getElementById('p-id').value            = it.id;
+  document.getElementById('p-fatRef').value        = it.fatRef||'';
+  document.getElementById('p-title').value         = it.title||'';
+  document.getElementById('p-detail').value        = it.detail||'';
+  document.getElementById('p-type').value          = it.type;
+  document.getElementById('p-effort').value        = it.effort||'0';
+  document.getElementById('p-requestedBy').value   = it.requestedBy||'';
+  document.getElementById('p-dateEntered').value   = it.dateEntered||'';
+  document.getElementById('p-status').value        = it.status||'open';
+  document.getElementById('p-doneBy').value        = it.doneBy||'';
+  document.getElementById('p-dateCompleted').value = it.dateCompleted||'';
+  document.getElementById('p-workNotes').value     = it.workNotes||'';
+
+  fatToggleVal = !!it.fatRelated;
+  updateFATToggle();
+
+  document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('active'));
+  document.querySelector(`tr[data-id="${id}"]`)?.classList.add('active');
+}
+
+function closePanel() {
+  document.getElementById('panel').classList.remove('open');
+  document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('active'));
+  activeId = null;
+}
+
+function savePanel() {
+  const it = items.find(i=>i.id===activeId);
+  if (!it) return;
+  it.fatRef        = document.getElementById('p-fatRef').value;
+  it.title         = document.getElementById('p-title').value;
+  it.detail        = document.getElementById('p-detail').value;
+  const oldType    = it.type;
+  const oldEffort  = it.effort;
+  it.type          = document.getElementById('p-type').value;
+  it.effort        = document.getElementById('p-effort').value;
+  it.requestedBy   = document.getElementById('p-requestedBy').value;
+  it.dateEntered   = document.getElementById('p-dateEntered').value;
+  it.fatRelated    = fatToggleVal;
+  it.status        = document.getElementById('p-status').value;
+  it.doneBy        = document.getElementById('p-doneBy').value;
+  it.dateCompleted = document.getElementById('p-dateCompleted').value;
+  it.workNotes     = document.getElementById('p-workNotes').value;
+
+  // Regenerate ID if type/effort changed
+  if (it.type !== oldType || it.effort !== oldEffort) {
+    const newId = generateId(it.type, it.effort);
+    it.id = newId;
+    activeId = newId;
+  }
+
+  save();
+  if (SP.ready) SP.queueSync(it);
+  render(); toast('Saved ✓');
+  // Re-open to refresh panel header
+  openPanel(activeId);
+}
+
+function deleteItem() {
+  if (!confirm(`Delete ${activeId}? This cannot be undone.`)) return;
+  const it = items.find(i => i.id === activeId);
+  const spId = it?._spId;
+  items = items.filter(i => i.id !== activeId);
+  save();
+  if (SP.ready && spId) SP.queueDelete(spId);
+  closePanel(); render(); toast('Item deleted');
+}
+
+function updatePanelBadge() {
+  const t = document.getElementById('p-type').value;
+  const b = document.getElementById('panel-badge');
+  b.textContent = t;
+  b.className = `badge badge-${t}`;
+}
+
+function toggleFAT() {
+  fatToggleVal = !fatToggleVal;
+  updateFATToggle();
+}
+function updateFATToggle() {
+  const tog = document.getElementById('p-fatRelated-toggle');
+  const lbl = document.getElementById('p-fatRelated-lbl');
+  tog.classList.toggle('on', fatToggleVal);
+  lbl.textContent = fatToggleVal ? 'Yes' : 'No';
+  lbl.style.color = fatToggleVal ? 'var(--inprog)' : 'var(--muted)';
+}
+
+// ─────────────────────────────────────────────
+// ADD MODAL
+// ─────────────────────────────────────────────
+function openAddModal() {
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-detail').value = '';
+  document.getElementById('m-type').value = 'D';
+  document.getElementById('m-effort').value = '1';
+  document.getElementById('m-fatRef').value = '';
+  document.getElementById('m-requestedBy').value = '';
+  document.getElementById('m-dateEntered').value = new Date().toISOString().split('T')[0];
+  document.getElementById('m-fatRelated').value = 'true';
+  document.getElementById('modal-bg').classList.add('open');
+  document.getElementById('m-title').focus();
+}
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+function addItem() {
+  const title = document.getElementById('m-title').value.trim();
+  if (!title) { alert('Title is required.'); return; }
+  const type   = document.getElementById('m-type').value;
+  const effort = document.getElementById('m-effort').value;
+  const newId  = generateId(type, effort);
+  const newItem = {
+    id:            newId,
+    fatRef:        document.getElementById('m-fatRef').value,
+    title,
+    detail:        document.getElementById('m-detail').value,
+    type, effort,
+    fatRelated:    document.getElementById('m-fatRelated').value === 'true',
+    requestedBy:   document.getElementById('m-requestedBy').value,
+    dateEntered:   document.getElementById('m-dateEntered').value,
+    status:        'open',
+    doneBy:        '',
+    dateCompleted: '',
+    workNotes:     ''
+  };
+  items.push(newItem);
+  saveItem(newItem); render(); closeModal();
+  toast(`Added ${newId}`);
+  setTimeout(() => openPanel(newId), 100);
+}
+
+// Close modal on bg click
+document.getElementById('modal-bg').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-bg')) closeModal();
+});
+
+// ─────────────────────────────────────────────
+// EXPORT / IMPORT
+// ─────────────────────────────────────────────
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(items, null, 2)], {type:'application/json'});
+  dl(blob, 'LARAMIEFA_FAT_Items.json');
+  toast('JSON exported');
+}
+
+function importJSON(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!Array.isArray(data)) throw new Error('Not an array');
+      if (!confirm(`Import ${data.length} items? This will replace all current data.`)) return;
+      items = data;
+      save(); render();
+      toast(`Imported ${data.length} items`);
+    } catch(ex) { alert('Invalid JSON file: ' + ex.message); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+}
+
+function exportCSV() {
+  const cols = ['id','fatRef','title','detail','type','effort','fatRelated','requestedBy','dateEntered','status','doneBy','dateCompleted','workNotes'];
+  const head = cols.join(',');
+  const rows = items.map(i => cols.map(c => `"${(i[c]??'').toString().replace(/"/g,'""')}"`).join(','));
+  const blob = new Blob([head+'\n'+rows.join('\n')], {type:'text/csv'});
+  dl(blob, 'LARAMIEFA_FAT_Items.csv');
+  toast('CSV exported');
+}
+
+function resetToDefaults() {
+  if (!confirm('Reset all data to the original 78 FAT items? All changes will be lost.')) return;
+  items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+  save(); closePanel(); render();
+  if (SP.ready) toast('Reset locally — use Refresh to reload from SharePoint');
+  else toast('Reset to defaults');
+}
+
+function dl(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+
+// ─────────────────────────────────────────────
+// PDF EXPORT  (US Letter portrait, notes under each item)
+// ─────────────────────────────────────────────
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) { res(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+async function exportPDF() {
+  toast('Building PDF…');
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+  } catch(e) { alert('Could not load PDF library. Check internet connection.'); return; }
+
+  const { jsPDF } = window.jspdf;
+  // US Letter portrait
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+  const PW = 215.9, PH = 279.4, ML = 14, MR = 14;
+  const CW = PW - ML - MR; // 187.9 mm content width
+  const exportDate = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });
+
+  // ── Palette ──
+  const C = {
+    navy:     [22, 50, 100],
+    navyMid:  [35, 72, 140],
+    navyLt:   [210, 224, 245],
+    D: [192,57,43],  Dbg: [253,232,232],
+    E: [26,122,74],  Ebg: [214,245,230],
+    N: [124,58,170], Nbg: [237,224,248],
+    U: [74,96,112],  Ubg: [232,238,242],
+    open:   [192,57,43],
+    inprog: [160,100,0],
+    done:   [26,122,74],
+    rowAlt: [245,248,252],
+    notesBg:[255,252,235],
+    notesBorder:[245,158,11],
+    border: [200,210,224],
+    muted:  [100,116,139],
+    text:   [26,35,50],
+    white:  [255,255,255],
+    gray:   [120,130,145],
+  };
+  const typeColor = t => ({D:C.D,E:C.E,N:C.N,U:C.U}[t]||C.U);
+  const typeBg    = t => ({D:C.Dbg,E:C.Ebg,N:C.Nbg,U:C.Ubg}[t]||C.Ubg);
+  const sLabel    = s => s==='done'?'Done':s==='inprogress'?'In Progress':'Open';
+  const sColor    = s => s==='done'?C.done:s==='inprogress'?C.inprog:C.open;
+  const eLabel    = e => (['–','Small','Medium','Large'][parseInt(e)]||'–');
+
+  const data = getFiltered();
+  const totalItems = items.length;
+  const nOpen  = items.filter(i=>i.status==='open').length;
+  const nProg  = items.filter(i=>i.status==='inprogress').length;
+  const nDone  = items.filter(i=>i.status==='done').length;
+  const filtered = data.length < totalItems;
+
+  // ══ PAGE HEADER / FOOTER (called per page) ══
+  function pageChrome(pageNum) {
+    // Header bar
+    doc.setFillColor(...C.navy);
+    doc.rect(0, 0, PW, 20, 'F');
+    doc.setFillColor(...C.navyMid);
+    doc.rect(0, 20, PW, 1.5, 'F');
+    // Title
+    doc.setTextColor(...C.white);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(12);
+    doc.text('LARAMIEFA — FAT Action Item Tracker', ML, 9);
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(7.5);
+    doc.text('TK Polysius  ·  Preheater FAT  ·  CONFIDENTIAL', ML, 15);
+    doc.text(`Exported: ${exportDate}`, PW - MR, 15, {align:'right'});
+    // Footer
+    doc.setDrawColor(...C.border);
+    doc.line(ML, PH-10, PW-MR, PH-10);
+    doc.setTextColor(...C.muted);
+    doc.setFontSize(7.5);
+    doc.text(`Page ${pageNum}`, PW/2, PH-6, {align:'center'});
+    doc.text('CONFIDENTIAL — TK Polysius / LARAMIEFA', ML, PH-6);
+    doc.text(exportDate, PW-MR, PH-6, {align:'right'});
+  }
+
+  // ══════════════ PAGE 1 — SUMMARY ══════════════
+  pageChrome(1);
+  let y = 27;
+
+  // Section title
+  doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.setTextColor(...C.text);
+  doc.text('Project Summary', ML, y); y += 5;
+
+  // Stat boxes (2 rows × 4 cols)
+  const statGroups = [
+    [{l:'Total',v:totalItems,c:C.navy},{l:'Open',v:nOpen,c:C.open},{l:'In Progress',v:nProg,c:C.inprog},{l:'Completed',v:nDone,c:C.done}],
+    [{l:'Deficiencies (D)',v:items.filter(i=>i.type==='D').length,c:C.D},
+     {l:'Enhancements (E)',v:items.filter(i=>i.type==='E').length,c:C.E},
+     {l:'New Features (N)',v:items.filter(i=>i.type==='N').length,c:C.N},
+     {l:'Unclassified (U)',v:items.filter(i=>i.type==='U').length,c:C.U}],
+  ];
+  const bW = (CW - 9) / 4, bH = 16;
+  statGroups.forEach(row => {
+    row.forEach((s, ci) => {
+      const bx = ML + ci*(bW+3);
+      doc.setFillColor(...C.navyLt);
+      doc.roundedRect(bx, y, bW, bH, 2, 2, 'F');
+      doc.setDrawColor(...C.border);
+      doc.roundedRect(bx, y, bW, bH, 2, 2, 'S');
+      doc.setTextColor(...s.c);
+      doc.setFont('helvetica','bold'); doc.setFontSize(16);
+      doc.text(String(s.v), bx+bW/2, y+9.5, {align:'center'});
+      doc.setTextColor(...C.muted);
+      doc.setFont('helvetica','normal'); doc.setFontSize(6.5);
+      doc.text(s.l, bx+bW/2, y+14, {align:'center'});
+    });
+    y += bH + 4;
+  });
+  y += 3;
+
+  // Progress bar
+  doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+  doc.setTextColor(...C.text);
+  doc.text('Completion Progress', ML, y); y += 4;
+  const pctD = totalItems ? nDone/totalItems : 0;
+  const pctP = totalItems ? nProg/totalItems : 0;
+  doc.setFillColor(...C.border);
+  doc.roundedRect(ML, y, CW, 7, 3.5, 3.5, 'F');
+  if (pctD > 0) { doc.setFillColor(...C.done);  doc.roundedRect(ML, y, CW*pctD, 7, 3.5, 3.5, 'F'); }
+  if (pctP > 0) { doc.setFillColor(...C.inprog); doc.rect(ML+CW*pctD, y, CW*pctP, 7, 'F'); }
+  doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(...C.white);
+  doc.text(`${Math.round(pctD*100)}% Done  ·  ${Math.round(pctP*100)}% In Progress`, ML+CW/2, y+4.8, {align:'center'});
+  y += 12;
+
+  // Filter notice
+  if (filtered) {
+    doc.setFillColor(255,248,220); doc.setDrawColor(200,160,0);
+    doc.roundedRect(ML, y, CW, 8, 1.5, 1.5, 'FD');
+    doc.setFont('helvetica','bolditalic'); doc.setFontSize(8); doc.setTextColor(140,100,0);
+    doc.text(`Note: Report shows ${data.length} of ${totalItems} items — filters are active.`, ML+4, y+5.2);
+    y += 12;
+  }
+
+  // Breakdown table
+  doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+  doc.setTextColor(...C.text);
+  doc.text('Breakdown by Type & Effort', ML, y); y += 3;
+
+  const tTypes = ['D','E','N','U'];
+  const tNames = {D:'Deficiencies',E:'Enhancements',N:'New Features',U:'Unclassified'};
+  doc.autoTable({
+    startY: y,
+    head: [['Type','Name','E0 Unrated','E1 Small','E2 Medium','E3 Large','Total','Done']],
+    body: tTypes.map(t => {
+      const ti = items.filter(i=>i.type===t);
+      return [t, tNames[t],
+        ...['0','1','2','3'].map(e => { const n=ti.filter(i=>i.effort===e).length; return n||'–'; }),
+        ti.length, ti.filter(i=>i.status==='done').length];
+    }),
+    margin:{left:ML,right:MR}, tableWidth:CW,
+    styles:{fontSize:8,cellPadding:2.8,font:'helvetica',textColor:C.text},
+    headStyles:{fillColor:C.navy,textColor:C.white,fontStyle:'bold',fontSize:8},
+    columnStyles:{
+      0:{cellWidth:10,halign:'center',fontStyle:'bold'},
+      1:{cellWidth:38},
+      2:{cellWidth:22,halign:'center'}, 3:{cellWidth:22,halign:'center'},
+      4:{cellWidth:22,halign:'center'}, 5:{cellWidth:22,halign:'center'},
+      6:{cellWidth:18,halign:'center',fontStyle:'bold'},
+      7:{cellWidth:18,halign:'center',fontStyle:'bold'},
+    },
+    didParseCell: d => {
+      if (d.section==='body' && d.column.index===0) {
+        d.cell.styles.textColor = typeColor(d.cell.raw);
+        d.cell.styles.fillColor = typeBg(d.cell.raw);
+      }
+    },
+    theme:'grid',
+  });
+
+  // ══════════════ PAGE 2+ — ITEMS WITH NOTES ══════════════
+  doc.addPage();
+  let pageNum = 2;
+  pageChrome(pageNum);
+  y = 27;
+
+  // Table title
+  doc.setFont('helvetica','bold'); doc.setFontSize(9);
+  doc.setTextColor(...C.text);
+  doc.text(`Action Items  (${data.length}${filtered?' – filtered':''})`, ML, y);
+  doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+  doc.text('Double-click Status / Done By / Date Done in the app to edit inline. ✎ columns are editable.', ML, y+4.5);
+  y += 10;
+
+  // Column widths for portrait letter (CW = 187.9)
+  // ID | FAT# | Title | Type | Effort | Status | Done By | Date Done
+  //  18   12     74     10     16       22       22         13.9
+  const COL = [18, 12, 74, 10, 16, 22, 22, 13.9];
+
+  data.forEach((it, idx) => {
+    const isAlt = idx % 2 === 0;
+    const rowBg = isAlt ? C.white : C.rowAlt;
+    const hasNotes = !!(it.workNotes && it.workNotes.trim());
+
+    // Estimate row heights
+    const titleLines = doc.splitTextToSize(it.title, COL[2]-4);
+    const rowH = Math.max(8, titleLines.length * 4.8 + 4);
+    let notesLines = [];
+    let notesH = 0;
+    if (hasNotes) {
+      notesLines = doc.splitTextToSize(it.workNotes.trim(), CW - 12);
+      notesH = notesLines.length * 4.5 + 8;
+    }
+    const totalH = rowH + notesH;
+
+    // Page break check
+    if (y + totalH > PH - 16) {
+      doc.addPage();
+      pageNum++;
+      pageChrome(pageNum);
+      y = 27;
+      // Reprint column header
+      drawItemHeader(y); y += 7;
+    }
+    // Print column header on first item
+    if (idx === 0) { drawItemHeader(y); y += 7; }
+
+    // ── ITEM ROW ──
+    const rowX = ML;
+
+    // Row background
+    doc.setFillColor(...rowBg);
+    doc.rect(rowX, y, CW, rowH, 'F');
+
+    // Type accent bar (left edge)
+    doc.setFillColor(...typeColor(it.type));
+    doc.rect(rowX, y, 2, rowH, 'F');
+
+    // Grid lines
+    doc.setDrawColor(...C.border);
+    doc.rect(rowX, y, CW, rowH, 'S');
+
+    // Cell values
+    let cx = rowX + 2; // offset past accent bar for first cell
+
+    // ID
+    doc.setFont('helvetica','bold'); doc.setFontSize(7.5);
+    doc.setTextColor(...typeColor(it.type));
+    doc.text(it.id, cx + (COL[0]-2)/2, y + rowH/2 + 2.5, {align:'center'});
+    cx += COL[0]-2;
+    doc.setDrawColor(...C.border); doc.line(cx, y, cx, y+rowH);
+
+    // FAT #
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+    doc.text(it.fatRef||'—', cx + COL[1]/2, y + rowH/2 + 2.5, {align:'center'});
+    cx += COL[1]; doc.line(cx, y, cx, y+rowH);
+
+    // Title (wraps)
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...C.text);
+    titleLines.forEach((line, li) => {
+      doc.text(line, cx + 3, y + 5 + li*4.8);
+    });
+    cx += COL[2]; doc.line(cx, y, cx, y+rowH);
+
+    // Type badge
+    doc.setFillColor(...typeBg(it.type));
+    doc.roundedRect(cx+2, y+rowH/2-3, 8, 6, 1, 1, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(...typeColor(it.type));
+    doc.text(it.type, cx+6, y+rowH/2+1.5, {align:'center'});
+    cx += COL[3]; doc.line(cx, y, cx, y+rowH);
+
+    // Effort
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+    doc.text(eLabel(it.effort), cx + COL[4]/2, y+rowH/2+2.5, {align:'center'});
+    cx += COL[4]; doc.line(cx, y, cx, y+rowH);
+
+    // Status
+    doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(...sColor(it.status));
+    doc.text(sLabel(it.status), cx + COL[5]/2, y+rowH/2+2.5, {align:'center'});
+    cx += COL[5]; doc.line(cx, y, cx, y+rowH);
+
+    // Done By
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...C.text);
+    doc.text(it.doneBy||'—', cx+3, y+rowH/2+2.5);
+    cx += COL[6]; doc.line(cx, y, cx, y+rowH);
+
+    // Date Done
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+    doc.text(it.dateCompleted||'—', cx+3, y+rowH/2+2.5);
+
+    y += rowH;
+
+    // ── NOTES SUB-ROW ──
+    if (hasNotes) {
+      // Page break check for notes
+      if (y + notesH > PH - 16) {
+        doc.addPage(); pageNum++; pageChrome(pageNum); y = 27;
+      }
+      // Notes background
+      doc.setFillColor(...C.notesBg);
+      doc.rect(ML, y, CW, notesH, 'F');
+      // Amber left bar
+      doc.setFillColor(...C.notesBorder);
+      doc.rect(ML, y, 3, notesH, 'F');
+      // Border
+      doc.setDrawColor(...C.border);
+      doc.rect(ML, y, CW, notesH, 'S');
+      // Label
+      doc.setFont('helvetica','bold'); doc.setFontSize(7);
+      doc.setTextColor(146, 100, 0);
+      doc.text('WORK PERFORMED', ML+6, y+5.5);
+      // Notes text
+      doc.setFont('helvetica','normal'); doc.setFontSize(8);
+      doc.setTextColor(...C.text);
+      notesLines.forEach((line, li) => {
+        doc.text(line, ML+6, y+10 + li*4.5);
+      });
+      y += notesH;
+    }
+
+    // Small gap between items
+    y += 1;
+  });
+
+  // ══ Fix page numbers ══
+  function drawItemHeader(hy) {
+    const headers = ['ID','FAT #','Title','Type','Effort','Status','Done By','Date Done'];
+    let hx = ML;
+    doc.setFillColor(...C.navy);
+    doc.rect(ML, hy, CW, 6.5, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(...C.white);
+    const ws = [COL[0]-2, COL[1], COL[2], COL[3], COL[4], COL[5], COL[6], COL[7]];
+    ws.forEach((w, i) => {
+      const align = [0,1,3,4].includes(i) ? 'center' : 'left';
+      const tx = align==='center' ? hx+w/2 : hx+3;
+      doc.text(headers[i], tx, hy+4.5, {align});
+      hx += w;
+    });
+  }
+
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setFillColor(...C.white);
+    doc.rect(0, PH-12, PW, 12, 'F');
+    doc.setDrawColor(...C.border);
+    doc.line(ML, PH-10, PW-MR, PH-10);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+    doc.text(`Page ${p} of ${totalPages}`, PW/2, PH-6, {align:'center'});
+    doc.text('CONFIDENTIAL — TK Polysius / LARAMIEFA', ML, PH-6);
+    doc.text(exportDate, PW-MR, PH-6, {align:'right'});
+  }
+
+  const fname = `LARAMIEFA_FAT_Report_${new Date().toISOString().slice(0,10)}.pdf`;
+  doc.save(fname);
+  toast(`PDF exported — ${totalPages} pages`);
+}
+
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) { res(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+load();
+</script>
+</body>
+</html>
